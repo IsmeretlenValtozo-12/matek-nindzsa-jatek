@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matek Nindzsa - Gyorsasági Játék</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@600&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .game-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 500px;
+        }
+        h1 { font-family: 'Fredoka One', cursive; font-size: 2.5em; margin-bottom: 5px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        .score-board { font-size: 1.5em; margin-bottom: 20px; font-weight: bold; color: #ffd700; }
+        
+        .timer-container { width: 100%; background: rgba(255,255,255,0.2); border-radius: 10px; height: 20px; margin-bottom: 30px; overflow: hidden; }
+        #timer-bar { height: 100%; width: 100%; background: #4ade80; transition: width 0.1s linear, background-color 0.3s; }
+        
+        #question { font-family: 'Fredoka One', cursive; font-size: 4em; margin-bottom: 30px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        
+        .options { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        button {
+            background: #fff;
+            color: #764ba2;
+            border: none;
+            padding: 20px;
+            font-size: 1.8em;
+            font-family: 'Fredoka One', cursive;
+            border-radius: 15px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            transition: transform 0.1s, background 0.3s;
+        }
+        button:active { transform: scale(0.95); }
+        button:hover { background: #f0f0f0; }
+        
+        #start-screen, #game-over-screen { position: absolute; inset: 0; background: rgba(0,0,0,0.85); display: flex; flex-direction: column; justify-content: center; align-items: center; border-radius: 20px; z-index: 10; }
+        .hidden { display: none !important; }
+        
+        .btn-start { background: #ffd700; color: #333; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <!-- Kezdőképernyő -->
+    <div id="start-screen">
+        <h1>Matek Nindzsa</h1>
+        <p style="font-size: 1.2em; max-width: 80%;">Készülj fel! 10 másodperced van minden feladatra. Minél több pontod van, annál nehezebb lesz!</p>
+        <button class="btn-start" onclick="startGame()">Játék Indítása</button>
+    </div>
+
+    <!-- Játék vége képernyő -->
+    <div id="game-over-screen" class="hidden">
+        <h1 style="color: #ff6b6b;">Játék Vége!</h1>
+        <p style="font-size: 1.5em;">Elért pontszám: <span id="final-score" style="color: #ffd700; font-weight: bold;">0</span></p>
+        <button class="btn-start" onclick="startGame()">Újrapróbálom</button>
+    </div>
+
+    <!-- Játéktér -->
+    <h1>Matek Nindzsa</h1>
+    <div class="score-board">Pontszám: <span id="score">0</span></div>
+    
+    <div class="timer-container">
+        <div id="timer-bar"></div>
+    </div>
+    
+    <div id="question">3 + 5</div>
+    
+    <div class="options">
+        <button id="btn0" onclick="checkAnswer(0)"></button>
+        <button id="btn1" onclick="checkAnswer(1)"></button>
+        <button id="btn2" onclick="checkAnswer(2)"></button>
+        <button id="btn3" onclick="checkAnswer(3)"></button>
+    </div>
+</div>
+
+<script>
+    let score = 0;
+    let correctAnswerIndex = 0;
+    let timeLeft = 100; // 100% (10 seconds)
+    let timerInterval;
+
+    function startGame() {
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-over-screen').classList.add('hidden');
+        score = 0;
+        updateScore();
+        nextQuestion();
+    }
+
+    function nextQuestion() {
+        clearInterval(timerInterval);
+        timeLeft = 100;
+        updateTimerBar();
+
+        // Nehézség beállítása pontszám alapján
+        let maxNum = 10 + (score * 2);
+        let operations = ['+'];
+        if (score > 5) operations.push('-');
+        if (score > 10) operations.push('*');
+
+        let op = operations[Math.floor(Math.random() * operations.length)];
+        let num1, num2, correctAnswer;
+
+        if (op === '+') {
+            num1 = Math.floor(Math.random() * maxNum) + 1;
+            num2 = Math.floor(Math.random() * maxNum) + 1;
+            correctAnswer = num1 + num2;
+        } else if (op === '-') {
+            num1 = Math.floor(Math.random() * maxNum) + 5;
+            num2 = Math.floor(Math.random() * num1) + 1; // Hogy ne legyen negatív
+            correctAnswer = num1 - num2;
+        } else if (op === '*') {
+            let maxMult = Math.min(10, 2 + Math.floor(score / 3));
+            num1 = Math.floor(Math.random() * maxMult) + 2;
+            num2 = Math.floor(Math.random() * maxMult) + 2;
+            correctAnswer = num1 * num2;
+        }
+
+        document.getElementById('question').innerText = `${num1} ${op} ${num2}`;
+
+        // Válaszok generálása
+        correctAnswerIndex = Math.floor(Math.random() * 4);
+        let answers = [];
+        
+        while (answers.length < 4) {
+            if (answers.length === correctAnswerIndex) {
+                answers.push(correctAnswer);
+            } else {
+                // Generálunk egy közeli, de rossz választ
+                let offset = Math.floor(Math.random() * 5) + 1;
+                let badAnswer = Math.random() > 0.5 ? correctAnswer + offset : correctAnswer - offset;
+                if (!answers.includes(badAnswer) && badAnswer >= 0) {
+                    answers.push(badAnswer);
+                }
+            }
+        }
+
+        // Gombok frissítése
+        for (let i = 0; i < 4; i++) {
+            document.getElementById(`btn${i}`).innerText = answers[i];
+        }
+
+        // Időzítő indítása (100% -> 0% 10 másodperc alatt. 100 lépés, lépésenként 100ms)
+        timerInterval = setInterval(() => {
+            timeLeft -= 1;
+            updateTimerBar();
+            if (timeLeft <= 0) {
+                gameOver();
+            }
+        }, 100); // 10 másodperc összesen
+    }
+
+    function updateTimerBar() {
+        const bar = document.getElementById('timer-bar');
+        bar.style.width = `${timeLeft}%`;
+        if (timeLeft > 50) bar.style.backgroundColor = '#4ade80'; // Zöld
+        else if (timeLeft > 20) bar.style.backgroundColor = '#facc15'; // Sárga
+        else bar.style.backgroundColor = '#ef4444'; // Piros
+    }
+
+    function checkAnswer(selectedIndex) {
+        if (selectedIndex === correctAnswerIndex) {
+            score++;
+            updateScore();
+            nextQuestion();
+        } else {
+            gameOver();
+        }
+    }
+
+    function updateScore() {
+        document.getElementById('score').innerText = score;
+    }
+
+    function gameOver() {
+        clearInterval(timerInterval);
+        document.getElementById('final-score').innerText = score;
+        document.getElementById('game-over-screen').classList.remove('hidden');
+    }
+</script>
+
+</body>
+</html>
